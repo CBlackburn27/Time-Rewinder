@@ -3,6 +3,12 @@ import sys # import sys module to handle system exit
 from collections import deque # import deque to store the player's state history
 from enum import Enum
 from pygame import mixer 
+import pickle
+import os 
+
+
+
+
 
 pygame.mixer.pre_init(44100, -16, 2, 512)
 pygame.init()
@@ -22,8 +28,52 @@ screen = pygame.display.set_mode((1280, 729), pygame.RESIZABLE) # create a resiz
 pygame.display.set_caption("Rewind Run") 
 
 clock = pygame.time.Clock() #create a clock object to control the frame rate
-#----------------sounds--------------------------------------------------------------------------------
 
+
+#----------------------------SAVING-------------------------------------
+
+
+class SaveManager:
+    def __init__(self, file_name = "saved_data.pkl"):
+        self.__file_name = file_name
+
+
+    def write_data(self, saved_data):
+        with open(self.__file_name, "wb") as save_file:
+            pickle.dump(saved_data, save_file)
+
+
+    def read_data(self):
+        if not self.save_exists():  #checks if file exists
+            return None
+
+        with open(self.__file_name, "rb") as save_file:
+            saved_data = pickle.load(save_file)
+            return saved_data
+
+
+    def save_exists(self):
+        return os.path.exists(self.__file_name)
+
+
+    def save_progress(self, unlocked_levels, current_level):
+        saved_data = {
+        "unlocked_levels": unlocked_levels,
+        "current_level": current_level,
+    }
+
+        self.write_data(saved_data) #saves progress to a pickle file
+
+    def load_progress(self):
+        saved_data = self.read_data()
+        return saved_data
+
+
+save_manager = SaveManager()
+            
+       
+
+#----------------Music--------------------------------------------------------------------------------
 
 #jump sound effect
 jump_sfx = mixer.Sound("jump.wav")
@@ -35,7 +85,7 @@ class Music:
     def __init__(self):
         self.__music_vol = 0.5
         self.__sound_vol = 0.5
-
+        self.error = None
         self.__muted = False
 
     def load_music(self, filename): #loads music file 
@@ -66,8 +116,12 @@ class Music:
         
 #create music object
 music = Music()
-music.load_music("main_music.wav")
-mixer.music.play(-1)
+try:
+    music.load_music("main_music.wav")
+    mixer.music.play(-1)
+
+except:
+    error = "Music is unable to be loaded."
         
 #-------------------------------------background--------------------------------------------------------
 #loading background 
@@ -624,7 +678,6 @@ class Player:
         self.ground = False
         self.max_rewind_energy = 100 #max rewind energy on the metre
         self.rewind_cost = 20
-        self.recharge = 10
         self.current_time_energy = self.max_rewind_energy
         self.climbing = False
 
@@ -846,6 +899,7 @@ class RewindTrail:
             
 # ground platform object
 current_level = 1
+unlocked_levels = 1 
 world = World(level_1_data)
 #ladder
 flat_ladder = pygame.image.load('flat_ladder.png')
@@ -1107,10 +1161,25 @@ def draw_menu(settings):
         screen.blit(title, (470, 100))
 
         if start_button.draw(settings):
+            saved_data = save_manager.load_progress()
+
+            if saved_data is not None:
+                global current_level, unlocked_levels
+
+                unlocked_levels = saved_data["unlocked_levels"]
+                current_level = saved_data["current_level"]
+
+            else:
+                current_level = 1
+                unlocked_levels = 1
+
+            load(current_level)
             mixer.music.stop()
             return "game"
 
-       
+        if load_button.draw(settings):
+            return "load_level"
+        
         if settings_button.draw(settings):
             return "general_settings"
             
@@ -1125,6 +1194,54 @@ def draw_menu(settings):
         pygame.display.update()
 
         return "menu"
+
+
+def draw_load_level(settings):
+    pygame.mouse.set_visible(True)
+    screen.fill(settings.get_colour("black"))
+    title = menu_font.render("Load Timeline", True , settings.get_colour("white"))
+    title_rect = title.get_rect(center=(640, 120))
+    screen.blit(title, title_rect)
+
+    #display unlocked levels
+    if level_1_button.draw(settings):
+        global currrent_level
+        current_level = 1
+        load(1)
+        return "game"
+
+
+    if unlocked_levels >= 2:
+        if level_2_button.draw(settings):
+            current_level = 2
+            load(2)
+            return "game"
+        else:
+            #display locked level
+            locked_text = menu_font.render("Level 2 Locked", True, settings.get_colour("grey"))
+            locked_rect = locked_text.get_rect(center=(640, 380))
+            screen.blit(locked_text, locked_rect)
+
+            if back_button.draw(settings):
+                return "menu"
+
+
+            mouse_x, mouse_y = pygame.mouse.get_pos()
+            screen.blit(cursor_img, (mouse_x -16, mouse_y -16))
+            pygame.display.update()
+
+            return "load_level"
+    
+
+
+
+
+
+
+
+
+
+
 
 
     
@@ -1222,6 +1339,7 @@ def load(level):
 
 #button objects
 start_button = Button(515, 220, button_img, "BEGIN TIMELINE", menu_font)
+load_button = Button(515, 220, button_img, "LOAD TIMELINE", menu_font)
 settings_button = Button(515, 330, button_img, "SETTINGS", menu_font)
 exit_button = Button(515, 440, button_img, "EXIT", menu_font)
 restart_button = Button(515, 400, button_img, "RESTART", menu_font)
@@ -1240,22 +1358,27 @@ music_slider = Slider(440, 310, 400)
 mute_button = Button(515, 410, button_img, "MUTE MUSIC", menu_font)
 
 
+# Level selection buttons
+level_1_button = Button(515, 220, button_img, "LEVEL 1", menu_font)
+level_2_button = Button(515, 320, button_img, "LEVEL 2", menu_font)
 
-# Game loop
+
+
+
+
+
 
 # Game loop
 while True:
     dt = clock.tick(60) / 1000
-
+ 
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             pygame.quit()
             sys.exit()
 
         elif event.type == pygame.VIDEORESIZE:
-            screen = pygame.display.set_mode(
-                (event.w, event.h), pygame.RESIZABLE
-            )
+            screen = pygame.display.set_mode((event.w, event.h), pygame.RESIZABLE)
 
     # menu
     if game_state == "menu":
@@ -1272,6 +1395,9 @@ while True:
     # audio
     elif game_state == "audio_settings":
         game_state = draw_audio_settings(settings)
+
+    elif game_state == "load_level":
+        game_state = draw_load_level(settings)
 
     # accessibility
     elif game_state == "settings":
@@ -1329,7 +1455,9 @@ while True:
         keys = pygame.key.get_pressed()
 
         if current_level == 1 and keys[pygame.K_RETURN]:
+            unlocked_levels = 2 
             current_level = 2
+            save_manager.save_progress(unlocked_levels, current_level)
             load(2)
             game_state = "game"
 
