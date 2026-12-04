@@ -89,7 +89,7 @@ class Music:
         self.__muted = False
 
     def load_music(self, filename): #loads music file 
-        mixer.music.load("main_music.wav")
+        mixer.music.load(filename)
 
     def set_music_vol(self, volume):
         self.__music_vol = volume
@@ -237,14 +237,12 @@ class Button():
         self.rect.x = x
         self.rect.y = y
         self.clicked = False # store the clicked state
-
         self.font = font
         self.text = text
 
 
     def draw(self, settings):
         action = False # initialize action to false
-
         pos = pygame.mouse.get_pos() #uses pygame module to get mouse position
 
         if self.rect.collidepoint(pos): # checks if mouse is over button
@@ -280,7 +278,7 @@ class Slider:
         if self.__dragging:
             mouse_x = pygame.mouse.get_pos()[0]
             value = (mouse_x - self.__rect.x) / self.__rect.width
-            value = max(0, min(1, value))
+            value = max(0, min(1, value)) 
 
         #draw slider background
             pygame.draw.rect(screen, settings.get_colour("grey"), self.__rect)
@@ -500,8 +498,6 @@ class Key(Puzzle_Object):
     def update(self, player):
         keys = pygame.key.get_pressed()
 
-
-        
         if self.rect.colliderect(player.rect): #if player touches key, active is set to true
             if keys[pygame.K_e]:
                 self.active = True
@@ -761,12 +757,12 @@ class Player:
 
     
 
-        if keys[pygame.K_LEFT] or controller_x < -0.2:
+        if keys[pygame.K_LEFT] or controller_x < -0.2 or keys[pygame.K_a]:
             self.vel.x = -movement_speed
             self.facing_right = False
 
             
-        elif keys[pygame.K_RIGHT] or controller_x > 0.2:
+        elif keys[pygame.K_RIGHT] or controller_x > 0.2 or keys[pygamw.K_d:
             self.vel.x = movement_speed
             self.facing_right = True
             
@@ -774,10 +770,10 @@ class Player:
         if self.climbing:
             self.vel.y = 0
 
-            if keys[pygame.K_w]:
+            if keys[pygame.K_w] or keys[pygame.K_UP]:
                 self.vel.y = -200 
 
-            elif keys[pygame.K_s]:
+            elif keys[pygame.K_s or keys[pygame.K_DOWN]:
                 self.vel.y = 200
 
             elif controller_x == 0 and controller:
@@ -793,13 +789,12 @@ class Player:
 
         else:
 
-
             controller_jump = False
 
             if controller:
                 controller_jump = controller.get_button(0)
                 
-            if (keys[pygame.K_SPACE] or controller_jump) and self.ground:
+            if (keys[pygame.K_SPACE] or controller_jump or keys[pygame.K_w]) and self.ground:
                 self.vel.y = jump_force
                 jump_sfx.play()
         
@@ -1156,9 +1151,9 @@ def draw_settings(settings):
 
 def draw_menu(settings):
         screen.fill((15,15,20))
-
         title = menu_font.render("Rewind Run", True, COLOURS[settings.current_colour_mode]["white"])
-        screen.blit(title, (470, 100))
+        title_rect = title.get_rect(center=(screen.get_width() // 2, 100))
+        screen.blit(title, title_rect)
 
         if start_button.draw(settings):
             saved_data = save_manager.load_progress()
@@ -1288,14 +1283,8 @@ def draw_game_over(settings):
     pygame.display.flip()
 
 def reset():
-    global player
-    global key
-    global has_key
     global game_state
-
-    player.reset(100, 512)
-
-    has_key = False
+    load(current_level)
     game_state = "game"
 
 
@@ -1338,10 +1327,10 @@ def load(level):
 
 
 #button objects
-start_button = Button(515, 220, button_img, "BEGIN TIMELINE", menu_font)
-load_button = Button(515, 220, button_img, "LOAD TIMELINE", menu_font)
-settings_button = Button(515, 330, button_img, "SETTINGS", menu_font)
-exit_button = Button(515, 440, button_img, "EXIT", menu_font)
+start_button = Button(515, 175, button_img, "BEGIN TIMELINE", menu_font)
+load_button = Button(515, 275, button_img, "LOAD TIMELINE", menu_font)
+settings_button = Button(515, 375, button_img, "SETTINGS", menu_font)
+exit_button = Button(515, 475, button_img, "EXIT", menu_font)
 restart_button = Button(515, 400, button_img, "RESTART", menu_font)
 normal_button = Button(515, 200, button_img, "NORMAL", menu_font)
 protanopia_button = Button(515, 300, button_img, "PROTANOPIA", menu_font)
