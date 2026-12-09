@@ -1,14 +1,17 @@
+
+
+#---------------------------------importing modules----------------------------------------------------------------------------------------------------------
 import pygame
 import sys # import sys module to handle system exit
 from collections import deque # import deque to store the player's state history
 from enum import Enum
 from pygame import mixer 
-import pickle
+import pickle #handles saving and loading files
 import os 
 
 
 
-
+#------------------------------------------------------------------------------initialising----------------------------------------------------------------------
 
 pygame.mixer.pre_init(44100, -16, 2, 512)
 pygame.init()
@@ -30,7 +33,7 @@ pygame.display.set_caption("Rewind Run")
 clock = pygame.time.Clock() #create a clock object to control the frame rate
 
 
-#----------------------------SAVING-------------------------------------
+#---------------------------------------------------------------------SAVING--------------------------------------------------------------------------------------------------------------------------
 
 
 class SaveManager:
@@ -73,29 +76,35 @@ save_manager = SaveManager()
             
        
 
-#----------------Music--------------------------------------------------------------------------------
+#--------------------------------------------------------------------------Music----------------------------------------------------------------------------------------------------------------------------------------
 
 #jump sound effect
 jump_sfx = mixer.Sound("jump.wav")
 jump_sfx.set_volume(0.5)
 
-
+rewind_sfx = mixer.Sound("rewind_sfx.mp3")
+rewind_sfx.set_volume(0.5)
 
 class Music:
     def __init__(self):
         self.__music_vol = 0.5
         self.__sound_vol = 0.5
-        self.error = None
+        self.__error = None #stores a message if music fails to load
         self.__muted = False
 
     def load_music(self, filename): #loads music file 
-        mixer.music.load(filename)
+        try:
+            music.load_music("main_music.wav")
+            mixer.music.play(-1)
+            self.__error = None
+        except pygame.error:
+            self.__error = "Music is unable to be loaded." + filename
 
-    def set_music_vol(self, volume):
+    def set_music_vol(self, volume): # sets the music volume to the specified value and updates the music volume
         self.__music_vol = volume
         self.__update_music_vol()
 
-    def __update_music_vol(self):
+    def __update_music_vol(self): # updates the music volume based on whether the music is muted or not
         if self.__muted:
             mixer.music.set_volume(0)
         else:
@@ -109,19 +118,17 @@ class Music:
         return self.__muted #return whether music is muted
 
     def get_music_vol(self):
-        return self.__music_vol #returns current music volume 
+        return self.__music_vol #returns current music volume
+
+    def get_error(self):
+        return self.__error
     
         
 
         
 #create music object
 music = Music()
-try:
-    music.load_music("main_music.wav")
-    mixer.music.play(-1)
 
-except:
-    error = "Music is unable to be loaded."
         
 #-------------------------------------background--------------------------------------------------------
 #loading background 
@@ -295,7 +302,7 @@ class Slider:
 
         return value   
     
-#---------------------------------World Class------------------------------------        
+#---------------------------------World Class---------------------------------------- ----------------------------------------------------------------------------------------------------------------------------       
 
 class World:
     def __init__(self, data):
@@ -323,149 +330,46 @@ class World:
         
         
 
+        tiles = {   
+            Tile.industrial_tile.value:        industrial_tile,
+            Tile.industrial_tile_2.value:      industrial_tile_2,
+            Tile.industrial_tile_3.value:      industrial_tile_3,
+            Tile.industrial_left_corner.value: industrial_left_corner_2,
+            Tile.industrial_right_corner.value: industrial_right_corner_2,
+            Tile.dirt.value:                   dirt_1,
+            Tile.dirt_right_corner.value:      dirt_right_corner,
+            Tile.dirt_border.value:            dirt_border,
+            Tile.green_liquid.value:           green_liquid,
+            Tile.green_liquid_2.value:         green_liquid_2,
+            Tile.orange_platform_flat.value:   orange_platform_flat,
+            Tile.orange_platform_left.value:   orange_platform_left,
+            Tile.orange_platform_right.value:  orange_platform_right,
+            Tile.platform_block.value:         platform_block,
+            Tile.door.value:                   door,
+            Tile.flat_ladder.value:            flat_ladder,
+        }
+
+        scaled_images = {
+            value: pygame.transform.scale(img, (tile_size, tile_size))
+            for value, img in tiles.items()
+        }
+
+        for row_count, row in enumerate(data):
+            for col_count, tile_value in enumerate(row):
+                img = scaled_images.get(tile_value)
+                if img is None:
+                    continue
+                img_rect = img.get_rect(topleft=(col_count * tile_size, row_count * tile_size))
+
+                if tile_value == Tile.door.value:
+                    self.tile_list.append((img, img_rect, "door"))
+                else:
+                    self.tile_list.append((img, img_rect))
+
+
+    
 
         
-
-        row_count = 0 # initialize row count to 0
-
-        for row in data:
-            col_count = 0
-
-            for tile in row:
-
-                if tile == Tile.industrial_tile.value: # links to Tile class 
-                    img = pygame.transform.scale(industrial_tile, (tile_size, tile_size)) #scales the  image to fit the tile size
-                    img_rect = img.get_rect() #gets the rectangle of the image for positioning
-                    img_rect.x = col_count * tile_size # sets the x position of the image rectangle based on the column count and tile size
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile) #adds the tile to the tile list
-
-                if tile == Tile.dirt.value:
-                    img = pygame.transform.scale(dirt_1, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.dirt_right_corner.value:
-                    img = pygame.transform.scale(dirt_right_corner, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.industrial_tile_2.value:
-                    img = pygame.transform.scale(industrial_tile_2, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.industrial_tile_3.value:
-                    img = pygame.transform.scale(industrial_tile_3, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-                    
-                if tile == Tile.industrial_left_corner.value:
-                    img = pygame.transform.scale(industrial_left_corner_2, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-                    
-                if tile == Tile.industrial_right_corner.value:
-                    img = pygame.transform.scale(industrial_right_corner_2, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.dirt_border.value:
-                    img = pygame.transform.scale(dirt_border, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.green_liquid.value:
-                    img = pygame.transform.scale(green_liquid, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.green_liquid_2.value:
-                    img = pygame.transform.scale(green_liquid_2, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.orange_platform_flat.value:
-                    img = pygame.transform.scale(orange_platform_flat, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.orange_platform_left.value:
-                    img = pygame.transform.scale(orange_platform_left, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.orange_platform_right.value:
-                    img = pygame.transform.scale(orange_platform_right, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.platform_block.value:
-                    img = pygame.transform.scale(platform_block, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.door.value:
-                    img = pygame.transform.scale(door, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect, "door") 
-                    self.tile_list.append(tile)
-
-                if tile == Tile.flat_ladder.value:
-                    img = pygame.transform.scale(flat_ladder, (tile_size, tile_size)) 
-                    img_rect = img.get_rect() 
-                    img_rect.x = col_count * tile_size 
-                    img_rect.y = row_count * tile_size
-                    tile = (img, img_rect) 
-                    self.tile_list.append(tile)
-
-                                   
-
-                col_count += 1
-
-            row_count += 1
 
     def draw(self, screen):
 
@@ -473,7 +377,7 @@ class World:
             screen.blit(tile[0], tile[1]) # draws the image of the tile at the position of the rectangle
                 
             
-    #gameplay
+#--------------------------------PUZZLE OBJECTS------------------------------------------------------------------------------------------------------------
 
 
 class Puzzle_Object:
@@ -505,7 +409,16 @@ class Key(Puzzle_Object):
 
         return False
 
-
+has_key = False
+if has_key:
+        for tile in world.tile_list:
+            if len(tile) > 2 and tile[2] == "door":
+                door_area = tile[1].inflate(40, 40)
+                if player.rect.colliderect(door_area):
+                    font = pygame.font.Font("Kenney Future.ttf", 18)
+                    text = font.render("PRESS E TO UNLOCK", True, settings.get_colour("white"))
+                    text_rect = text.get_rect(center=(tile[1].centerx + 60, tile[1].top - 20))
+                    screen.blit(text, text_rect)
 
 
 
@@ -627,7 +540,7 @@ class Spikes:
     def draw(self, screen):
         screen.blit(self.image, self.rect)
     
-#-------------------------------------------Player------------------------------------
+#-------------------------------------------Player-------------------------------------------------------------------------------------------------------------------
 
 class Player:
     def __init__(self, x, y):
@@ -658,17 +571,15 @@ class Player:
 
         self.index = 0
         self.counter = 0
-
         self.jump_index = 0
         self.jump_counter = 0
         self.facing_right = True 
-
         self.image = self.images_right[self.index]
 
 
 
             
-        self.__history = deque(maxlen=300) #size of queue 
+        self.__history = deque(maxlen=300) #max size of queue 
         self.vel = pygame.Vector2() # create a vector to represent the player's velocity
         self.rect = self.image.get_rect(topleft=(x, y)) #places image as a rectangle in pygame
         self.ground = False
@@ -762,7 +673,7 @@ class Player:
             self.facing_right = False
 
             
-        elif keys[pygame.K_RIGHT] or controller_x > 0.2 or keys[pygamw.K_d:
+        elif keys[pygame.K_RIGHT] or controller_x > 0.2 or keys[pygame.K_d]:
             self.vel.x = movement_speed
             self.facing_right = True
             
@@ -773,7 +684,7 @@ class Player:
             if keys[pygame.K_w] or keys[pygame.K_UP]:
                 self.vel.y = -200 
 
-            elif keys[pygame.K_s or keys[pygame.K_DOWN]:
+            elif keys[pygame.K_s] or keys[pygame.K_DOWN]:
                 self.vel.y = 200
 
             elif controller_x == 0 and controller:
@@ -809,8 +720,7 @@ class Player:
     # movement
         self.rect.x += int(self.vel.x * dt)
         
-
-    # collision with platform
+#-----------------------------------------collision with platform------------------------------------------------------------------------------------------
         for tile in world.tile_list:
 
             if self.rect.colliderect(tile[1]): # checks if the player is colliding with the tile's rectangle
@@ -848,7 +758,7 @@ class Player:
 
                 
    
-#rewinding
+#----------------------------------------------rewinding-----------------------------------------------------------------------------------------------------
     def save_state(self): # save the current state of the player (position and velocity)
         self.__history.append({
             "pos": self.rect.topleft, # save the top-left position of the player
@@ -904,8 +814,7 @@ spikes = pygame.image.load("spikes.png")
 spikes = pygame.transform.scale(spikes, (32, 32))
 
 
-
-#player object
+#-------------------------------------------------------objects
 player = Player(100, 512)
 rewind_trail = RewindTrail()
 enemy = Enemy(500, 440)
@@ -921,7 +830,7 @@ key_image = pygame.transform.scale(key_image, (32, 32))
 key = Key(480, 160, key_image)
 
 game_state = "menu"
-has_key = False
+
 
 rewinding = False
 
@@ -967,16 +876,7 @@ def draw(settings):
     spike_3.draw(screen)
 
 
-    if has_key:
-        for tile in world.tile_list:
-            if len(tile) > 2 and tile[2] == "door":
-                door_area = tile[1].inflate(40, 40)
-                if player.rect.colliderect(door_area):
-                    font = pygame.font.Font("Kenney Future.ttf", 18)
-                    text = font.render("PRESS E TO UNLOCK", True, settings.get_colour("white"))
-                    text_rect = text.get_rect(center=(tile[1].centerx + 60, tile[1].top - 20))
-                    screen.blit(text, text_rect)
-
+  
 
        
     pygame.display.flip()
@@ -1079,6 +979,10 @@ def draw_audio_settings(settings):
 
     volume_label = menu_font.render("MUSIC VOLUME", True, settings.get_colour("red"))
     screen.blit(volume_label, volume_label.get_rect(center=(640, 150)))
+
+    if music.get_error():
+        error_message = menu_font.render(music.get_error(), True, settings.get_colour("red"))
+        screen.blit(error_message, error_message.get_rect(center=(640, 230)))
 
      #updating the volume using the slider
 
@@ -1211,21 +1115,20 @@ def draw_load_level(settings):
             current_level = 2
             load(2)
             return "game"
-        else:
-            #display locked level
-            locked_text = menu_font.render("Level 2 Locked", True, settings.get_colour("grey"))
-            locked_rect = locked_text.get_rect(center=(640, 380))
-            screen.blit(locked_text, locked_rect)
+    else:
+        #display locked level
+        locked_text = menu_font.render("Level 2 Locked", True, settings.get_colour("grey"))
+        locked_rect = locked_text.get_rect(center=(640, 380))
+        screen.blit(locked_text, locked_rect)
 
-            if back_button.draw(settings):
-                return "menu"
+    if back_button.draw(settings):
+        return "menu"
 
-
-            mouse_x, mouse_y = pygame.mouse.get_pos()
-            screen.blit(cursor_img, (mouse_x -16, mouse_y -16))
-            pygame.display.update()
-
-            return "load_level"
+    mouse_x, mouse_y = pygame.mouse.get_pos()
+    screen.blit(cursor_img, (mouse_x -16, mouse_y -16))
+            
+    pygame.display.update()
+    return "load_level"
     
 
 
@@ -1252,7 +1155,7 @@ def draw_level_complete(settings):
     title_rect = title.get_rect(center=(640, 280))
     screen.blit(title, title_rect)
 
-    message = text_font.render("You escaped with the key!", True, settings.get_colour("grey"))
+    message = text_font.render("You escaped with the key!", True, settings.get_colour("red"))
     message_rect = message.get_rect(center=(640, 350))
     screen.blit(message, message_rect)
 
@@ -1394,9 +1297,10 @@ while True:
 
     # gameplay
     elif game_state == "game":
-
         keys = pygame.key.get_pressed()
-        rewinding = keys[pygame.K_r] and player.current_time_energy >= 10
+
+        if (keys[pygame.K_r]) and player.current_time_energy >= 10:
+            rewind_sfx.play()
 
         if rewinding:
             rewind_trail.add_ghost(player.image, player.rect)
@@ -1421,19 +1325,10 @@ while True:
 
             check_door()
 
-            if spike_1.update(player):
+            if spike_1.update(player) or spike_2.update(player) or spike_3.update(player) or enemy.update(player):
                 game_state = "gameover"
 
-            if spike_2.update(player):
-                game_state = "gameover"
-
-            if spike_3.update(player):
-                game_state = "gameover"
-
-            if enemy.update(player):
-                game_state = "gameover"
-
-        draw(settings)
+            draw(settings)
 
     # GAME OVER
     elif game_state == "gameover":
