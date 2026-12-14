@@ -300,7 +300,12 @@ class Slider:
         handle_x = self.__rect.x + int(self.__rect.width * value)
         pygame.draw.circle(screen, settings.get_colour("white"), (handle_x, self.__rect.centery), 12)
 
-        return value   
+        return value
+
+
+
+
+    
     
 #---------------------------------World Class---------------------------------------- ----------------------------------------------------------------------------------------------------------------------------       
 
